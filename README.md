@@ -2,7 +2,7 @@
 
 一个轻量的 Linux 数据光盘刻录器。使用 C++17 和 Qt6 原生界面，支持 CD、DVD 与多区段追加，提供中文工作区、容量图表和文件校验。
 
-**当前版本：2.0.0-rc7，候选测试版。** 已收到 CD 追加后在 Ubuntu 正常打开新旧文件的实盘反馈；Windows 读取尚未测试。本版全面升级界面交互、视觉层级与诊断视图，并保留直接扇区校验与多区段写入能力。
+**当前版本：2.0.0-rc8，候选测试版。** 已收到 CD 追加后在 Ubuntu 正常打开新旧文件的实盘反馈；Windows 读取尚未测试。本版全面升级界面交互、视觉层级与诊断视图，并保留直接扇区校验与多区段写入能力。
 
 ![数据刻录](docs/程序界面.png)
 
@@ -83,7 +83,7 @@ DVD 保持原有 `growisofs` 写入与挂载后校验流程。
 | 部分 | 实现 |
 |---|---|
 | 界面 | C++17、Qt6 Widgets、QtConcurrent |
-| CD 映像 | `genisoimage`，ISO 9660 + Joliet + Rock Ridge |
+| CD 映像 | `genisoimage`，单项文件名超过 103 个 UTF-8 字节时自动使用 `xorrisofs`，ISO 9660 + Joliet + Rock Ridge |
 | CD 写入 | `wodim`，TAO；追加保留 `-multi` |
 | DVD 写入 | `growisofs`，首次 `-Z`、追加 `-M` |
 | CD 校验 | 只读 SG_IO READ(10)、Joliet 目录解析、SHA-256 |
@@ -124,7 +124,7 @@ CD 追加通过 `-C/-M` 导入原有目录，生成独立映像文件，再交�
 
 ```bash
 sudo apt install build-essential cmake libgl-dev qt6-base-dev qt6-qpa-plugins \
-  wodim genisoimage dvd+rw-tools udisks2 util-linux eject dpkg-dev
+  wodim genisoimage xorriso dvd+rw-tools udisks2 util-linux eject dpkg-dev
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON
 cmake --build build -j 4
 ctest --test-dir build --output-on-failure

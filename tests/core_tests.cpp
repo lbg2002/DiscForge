@@ -401,6 +401,29 @@ class CoreTests:public QObject {
         QVERIFY(!df::verifyIso(reader, 0xfffffff0, expected).isEmpty());
         QVERIFY(!df::verifyCd("/tmp/not-an-optical-drive", 0, expected).isEmpty());
     }
+    void longChineseNames() {
+        if(QStandardPaths::findExecutable("xorrisofs").isEmpty())
+            QSKIP("Install xorriso for long Joliet names");
+        QTemporaryDir t;
+        QVERIFY(t.isValid());
+        const auto root=t.path()+"/data";
+        QVERIFY(QDir().mkpath(root+"/资料"));
+        const QString base="2024008_"+QString(36,QChar(0x7814));
+        for(const auto& ext : {QByteArray(".docx"),QByteArray(".pdf")}) {
+            QFile file(root+"/资料/"+base+QString::fromLatin1(ext));
+            QVERIFY(file.open(QIODevice::WriteOnly));
+            QCOMPARE(file.write(ext),ext.size());
+        }
+        const auto path=t.path()+"/out.iso";
+        df::createImage(root,path,"CHECK");
+        QFile iso(path);
+        QVERIFY(iso.open(QIODevice::ReadOnly));
+        const auto error=df::verifyIso([&](quint32 sector,quint32 count) {
+            if(!iso.seek(qint64(sector)*2048))return QByteArray();
+            return iso.read(qint64(count)*2048);
+        },0,df::manifest(root));
+        QVERIFY2(error.isEmpty(),qPrintable(error));
+    }
     void imageIntegration() {
         QTemporaryDir t;
         QString first=t.path()+"/first",second=t.path()+"/second";

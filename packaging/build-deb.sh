@@ -28,7 +28,7 @@ Priority: optional
 Architecture: $arch
 Maintainer: DiscForge contributors <noreply@localhost>
 Installed-Size: $installed_size
-Depends: $depends, qt6-qpa-plugins, wodim, genisoimage, dvd+rw-tools, udisks2, util-linux, eject
+Depends: $depends, qt6-qpa-plugins, wodim, genisoimage, xorriso, dvd+rw-tools, udisks2, util-linux, eject
 Description: Lightweight native optical disc burner
  Multisession CD/DVD writing with read-back checksum verification.
 CONTROL

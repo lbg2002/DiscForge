@@ -16,11 +16,30 @@ namespace df {
         if(found.isEmpty()) fail("缺少依赖："+name);
         return found;
     }
+    // cdrkit can compare only a byte prefix even with -joliet-long.
+    // Check every component, including directories and single files.
+    static QString imageTool(const QString& root) {
+        QDirIterator it(root,QDir::AllEntries|QDir::Hidden|QDir::System|QDir::NoDotAndDotDot,
+                        QDirIterator::Subdirectories);
+        while(it.hasNext()) {
+            it.next();
+            if(it.fileName().toUtf8().size()>103)
+                return "xorrisofs";
+        }
+        return "genisoimage";
+    }
     CommandResult command(const QString& program,const QStringList& args,int timeout,Log log) {
         QProcess p;
         QProcessEnvironment env=QProcessEnvironment::systemEnvironment();
         env.insert("LC_ALL","C.UTF-8");
         env.insert("LANG","C.UTF-8");
+        if(QFileInfo(program).fileName()=="growisofs" && !args.isEmpty()
+           && QDir(args.last()).exists()) {
+            // Ubuntu dvd+rw-tools uses GENISOIMAGE, upstream uses MKISOFS.
+            const auto tool=executable(imageTool(args.last()));
+            env.insert("GENISOIMAGE",tool);
+            env.insert("MKISOFS",tool);
+        }
         p.setProcessEnvironment(env);
         p.setProcessChannelMode(QProcess::SeparateChannels);
         if (QFileInfo(program).fileName() == "wodim") {
@@ -551,7 +570,7 @@ namespace df {
     void createImage(const QString& root,const QString& image,const QString& label,Log log) {
         Disc d;
         d.state="blank";
-        checked("genisoimage",isoArguments(root,image,label,d),0,log);
+        checked(imageTool(root),isoArguments(root,image,label,d),0,log);
     }
     BurnResult burn(const QList<Entry>& entries,const Options& options,Log callback,ProgressCallback progress) {
         BurnResult result;
@@ -585,6 +604,9 @@ namespace df {
             phase("缓存源文件");
             log("正在缓存源文件");
             stageEntries(entries,root);
+            const auto engine=imageTool(root);
+            executable(engine);
+            log("映像生成工具："+engine);
             auto incoming=manifest(root);
             Manifest expected;
             if(!d.blank()) {
@@ -605,7 +627,7 @@ namespace df {
                 const QString iso=temp.path()+"/session.iso";
                 phase("构建映像");
                 log("正在构建兼容映像");
-                checked("genisoimage",isoArguments(root,iso,options.label,d),0,log);
+                checked(imageTool(root),isoArguments(root,iso,options.label,d),0,log);
                 QFile image(iso);
                 if(!image.open(QIODevice::ReadOnly))fail("映像读取失败");
                 result.bytes=image.size();
@@ -619,7 +641,7 @@ namespace df {
                 checked("wodim",args,0,log);
                 result.written=true;
             }else {
-                const auto estimate=checked("genisoimage", {
+                const auto estimate=checked(imageTool(root), {
                     "-quiet","-print-size","-R","-J","-joliet-long","-input-charset","utf-8",root
                 },0);
                 bool ok=false;
