@@ -1567,8 +1567,37 @@ void Window::startBurn() {
         taskProgress->setValue(result.written ? 100 : 0);
         if (!result.success) taskProgress->setStyleSheet("QProgressBar::chunk{background:#eebc7e;}");
         if (result.success) QMessageBox::information(this, "刻录完成", result.message);
-        else if (result.written) QMessageBox::warning(this, "写入完成，后续处理有警告", result.message);
-        else QMessageBox::critical(this, "写入未完成", result.message);
+        else {
+            const auto summary = result.written
+                ? (options.verify && !result.verified
+                   ? QString("写入完成，校验未通过\n请重新读取并核对文件，确认完整前请勿交付光盘。")
+                   : QString("写入完成，弹出失败\n请关闭占用光驱的程序，再手动弹出。无需重新刻录。"))
+                : result.message;
+            QMessageBox box(result.written ? QMessageBox::Warning : QMessageBox::Critical,
+                            result.written ? "写入后检查" : "写入未完成", "", QMessageBox::NoButton, this);
+            box.setTextFormat(Qt::PlainText);
+            box.setText(summary.section('\n',0,0).left(100));
+            box.setInformativeText(summary.section('\n',1).left(220));
+            box.setDetailedText(result.log.join('\n'));
+            for (auto button : box.buttons())
+                if (box.buttonRole(button)==QMessageBox::ActionRole) {
+                    button->setText("详细日志");
+                    connect(button,&QAbstractButton::clicked,&box,[button, expanded=false]() mutable {
+                        expanded = !expanded;
+                        button->setText(expanded ? "收起日志" : "详细日志");
+                    });
+                }
+            auto close=box.addButton("确定",QMessageBox::RejectRole);
+            box.setDefaultButton(close);
+            QPushButton* ejectNow=nullptr;
+            if (!result.written && disc.device==options.device)
+                ejectNow=box.addButton("弹出光盘",QMessageBox::ActionRole);
+            box.exec();
+            if (ejectNow && box.clickedButton()==ejectNow) {
+                ejectCurrentDisc();
+                return;
+            }
+        }
         scan();
     });
     watcher->setFuture(QtConcurrent::run([this, work, options] {

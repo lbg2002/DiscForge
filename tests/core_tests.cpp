@@ -7,6 +7,20 @@
 class CoreTests:public QObject {
     Q_OBJECT
     private slots:
+    void burnDiagnostics() {
+        const QString log="write track data: error after 571392 bytes\nCannot raise RLIMIT_MEMLOCK limits.\n"
+                          "Sense Key: 0x3 Medium Error, deferred error, Segment 0\n"
+                          "Sense Code: 0x0C Qual 0x00 (write error) Fru 0x0\n";
+        const QString end="Sense Key: 0x3 Medium Error\nSense Code: 0x72 Qual 0x01\nCannot fixate disk.";
+        auto message=df::toolFailure("wodim",log+QString(2500,'x')+end);
+        QVERIFY(message.contains("03/0C/00"));
+        QVERIFY(message.contains("558"));
+        QVERIFY(!message.contains("MEMLOCK"));
+        QVERIFY(df::toolFailure("wodim",end).contains("03/72/01"));
+        QVERIFY(df::toolFailure("genisoimage","have the same Joliet name").contains("文件名冲突"));
+        QVERIFY(df::toolFailure("growisofs","Device or resource busy").contains("占用"));
+        QVERIFY(df::toolFailure("wodim","Cannot raise RLIMIT_MEMLOCK limits").contains("详细日志"));
+    }
     void units() {
         QCOMPARE(df::formatBytes(1024,"KB"),QString("1.0 KB"));
         QCOMPARE(df::formatBytes(1048576,"MB"),QString("1.00 MB"));

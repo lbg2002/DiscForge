@@ -40,6 +40,7 @@ namespace df {
         int speed = 0;
         bool finalize = false, verify = true, eject = true;
     };
+    QString toolFailure(const QString& program, const QString& output);
     struct BurnResult {
         bool success = false, written = false, verified = false, ejected = false;
         QString verificationError, ejectError;

@@ -104,10 +104,47 @@ namespace df {
         result.code=result.timedOut?-1:(p.exitStatus()==QProcess::NormalExit?p.exitCode():-1);
         return result;
     }
+    QString toolFailure(const QString& program, const QString& output) {
+        const auto has = [&](const QString& s) { return output.contains(s,Qt::CaseInsensitive); };
+        if (program=="wodim" || program=="growisofs") {
+            const auto sense = QRegularExpression(
+                R"(Sense Key:\s*0x0?3\b[^\n]*\s+Sense Code:\s*0x([0-9a-f]{1,2})\s+Qual\s+0x([0-9a-f]{1,2})\b)",
+                QRegularExpression::CaseInsensitiveOption).match(output);
+            if (sense.hasMatch()) {
+                const auto code = ("03/"+sense.captured(1).rightJustified(2,'0')+"/"+
+                                    sense.captured(2).rightJustified(2,'0')).toUpper();
+                if (code.startsWith("03/72/"))
+                    return "光盘区段收尾失败（"+code+"）\n本次数据可能无法读取。请换一张空白光盘重新刻录。";
+                if (code.startsWith("03/0C/")) {
+                    const auto m=QRegularExpression(R"(error after (\d+) bytes)").match(output);
+                    const auto amount=m.hasMatch() ? "光驱在写入约 "+formatBytes(m.captured(1).toLongLong(),"auto")+" 后报告错误。"
+                                                   : QString("光驱报告介质写入错误。");
+                    return "光盘介质写入失败（"+code+"）\n"+amount+"请换一张空白光盘。若反复出现，可降低写入速度并检查光驱。";
+                }
+                return "光驱报告介质错误（"+code+"）\n请检查盘面或更换光盘，确认数据完整后再使用。";
+            }
+            if (has("Cannot fixate disk"))
+                return "光盘区段收尾失败\n本次数据可能无法读取，请检查光盘和光驱。";
+            if (has("write track data: error") || has("A write error occurred"))
+                return "光盘写入中断\n请检查光驱连接和盘面，换一张空白光盘后再试。";
+        }
+        if (has("have the same Joliet name"))
+            return "光盘文件名冲突\n请查看详细日志中的两个名称。可缩短共同前缀，或将文件放在不同目录中。";
+        if (has("No space left on device"))
+            return "存储空间不足\n请检查临时目录和目标介质的可用空间。";
+        if (has("Device or resource busy"))
+            return "设备正被占用\n请关闭正在使用光驱的程序，刷新光盘后再试。";
+        if (has("Permission denied"))
+            return "访问被拒绝\n请检查文件与光驱的访问权限。";
+        return program+" 执行失败\n请展开详细日志查看原因。";
+    }
     static CommandResult checked(const QString& p,const QStringList& args,int timeout=20000,Log log= {
     }) {
         auto r=command(p,args,timeout,log);
-        if(r.code!=0)fail(p+" 执行失败："+r.text().right(1800));
+        if(r.code!=0) {
+            if (!log) fail(p+" 执行失败："+r.text().right(1800));
+            fail(toolFailure(p,r.text()));
+        }
         return r;
     }
     static qint64 number(const QString& s,const QString& pattern,int group=1) {
@@ -643,7 +680,7 @@ namespace df {
             }else {
                 const auto estimate=checked(imageTool(root), {
                     "-quiet","-print-size","-R","-J","-joliet-long","-input-charset","utf-8",root
-                },0);
+                },0,log);
                 bool ok=false;
                 const auto blocks=QString::fromUtf8(estimate.out).trimmed().toLongLong(&ok);
                 if(!ok||blocks<=0)fail("无法计算映像容量");
