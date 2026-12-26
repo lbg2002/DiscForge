@@ -1,5 +1,6 @@
 #include "window.h"
 #include "version.h"
+#include "SoftwareUpdate.hpp"
 #include <cmath>
 
 namespace {
@@ -1090,6 +1091,13 @@ QWidget* Window::settingsPage() {
     storageBadge->setAlignment(Qt::AlignCenter);
     addSettingRow("配置与记录存储", "设置项保存于 ~/.config/DiscForge，最近 200 次任务保存于 ~/.local/share/DiscForge", storageBadge);
 
+    rowsLayout->addWidget(hline());
+    auto *checkUpdates = new QPushButton("检查更新");
+    connect(checkUpdates, &QPushButton::clicked, this, [this] {
+        SoftwareUpdate::check(this, QStringLiteral("/usr/lib/discforge/software_update.py"),
+                              [this] { return busy || burning; });
+    });
+    addSettingRow("软件更新", QString("当前版本 %1").arg(DISCFORGE_VERSION), checkUpdates);
     boxLayout->addWidget(rowsWrap);
     boxLayout->addStretch();
     colLayout->addWidget(box, 3);
